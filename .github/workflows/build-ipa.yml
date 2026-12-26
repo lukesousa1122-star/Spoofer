@@ -1,30 +1,33 @@
-name: Build KITSUNE iOS App
+name: Build KITSUNE Spoofer IPA
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
   pull_request:
     branches:
       - main
-  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: kitsune-ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build KITSUNE Spoofer IPA
-    runs-on: macos-15
-    timeout-minutes: 30
+    name: Build KITSUNE iOS IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Check Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
           xcodebuild -showsdks
 
@@ -33,21 +36,21 @@ jobs:
           brew install xcodegen
           xcodegen --version
 
-      - name: Validate source files
-        shell: bash
+      - name: Validate project files
         run: |
+          set -e
           test -f project.yml
           test -f Sources/KitsuneSpooferApp.swift
           test -f Sources/ContentView.swift
           test -f Sources/LocationSimulator.swift
           test -d Sources/Assets.xcassets
 
-          echo "All required files found."
-
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          xcodegen generate
+          test -d KitsuneSpoofer.xcodeproj
 
-      - name: Verify Xcode project
+      - name: Verify scheme
         run: |
           xcodebuild -list \
             -project KitsuneSpoofer.xcodeproj
@@ -55,6 +58,8 @@ jobs:
       - name: Build iOS application
         run: |
           set -o pipefail
+
+          mkdir -p build
 
           xcodebuild \
             -project KitsuneSpoofer.xcodeproj \
@@ -64,23 +69,31 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            build | tee build.log
+            build 2>&1 | tee build/build.log
 
-      - name: Package IPA
+      - name: Verify application
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/KitsuneSpoofer.app"
 
           test -d "$APP"
+          test -f "$APP/Info.plist"
+
+      - name: Package IPA
+        run: |
+          set -e
+
+          APP="build/DerivedData/Build/Products/Release-iphoneos/KitsuneSpoofer.app"
 
           mkdir -p build/Payload
-
           cp -R "$APP" build/Payload/
 
           cd build
 
-          zip -qry KITSUNE-Spoofer-unsigned.ipa Payload
+          /usr/bin/zip -qry KITSUNE-Spoofer-unsigned.ipa Payload
 
           test -s KITSUNE-Spoofer-unsigned.ipa
+
+          unzip -t KITSUNE-Spoofer-unsigned.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -90,10 +103,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload build log
+      - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: KITSUNE-Build-Logs
-          path: build.log
+          path: build/build.log
           if-no-files-found: ignore
+          retention-days: 7
