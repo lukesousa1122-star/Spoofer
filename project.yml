@@ -1,0 +1,30 @@
+name: KitsuneSpoofer
+
+options:
+  bundleIdPrefix: com.kitsune
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+targets:
+  KitsuneSpoofer:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kitsune.spoofer
+        PRODUCT_NAME: KitsuneSpoofer
+        INFOPLIST_KEY_CFBundleDisplayName: "KITSUNE Spoofer"
+        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.utilities"
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "KITSUNE uses your location to show and simulate a selected position inside this app."
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
